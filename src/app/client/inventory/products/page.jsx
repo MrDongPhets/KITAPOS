@@ -1,4 +1,4 @@
-// src/app/client/inventory/products/page.jsx - Updated with action handlers
+// src/app/client/inventory/products/page.jsx
 "use client"
 
 import { useState, useEffect } from "react"
@@ -40,6 +40,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { 
   Package, 
   Plus, 
@@ -53,8 +59,11 @@ import {
   Loader2,
   AlertCircle,
   Image as ImageIcon,
-  Barcode
+  Barcode,
+  Store
 } from "lucide-react"
+import { SimpleStoreSelector } from "@/components/store/SimpleStoreSelector"
+import { useStores } from "@/hooks/useStores"
 import { AddProductModal } from "@/components/inventory/AddProductModal"
 import { 
   ViewProductModal,
@@ -69,6 +78,16 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState(null)
+  
+  // Store management
+  const {
+    stores,
+    selectedStore,
+    viewMode,
+    selectStore,
+    toggleViewMode,
+    fetchStores,
+  } = useStores()
   
   // Products data
   const [products, setProducts] = useState([])
@@ -87,21 +106,21 @@ export default function ProductsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
 
   useEffect(() => {
-    // Get user and company data from localStorage
     const userData = localStorage.getItem('userData')
     const companyData = localStorage.getItem('companyData')
     
-    if (userData) {
-      setUser(JSON.parse(userData))
-    }
-    if (companyData) {
-      setCompany(JSON.parse(companyData))
-    }
+    if (userData) setUser(JSON.parse(userData))
+    if (companyData) setCompany(JSON.parse(companyData))
 
-    // Fetch initial data
-    fetchProducts()
-    fetchCategories()
+    fetchStores()
   }, [])
+
+  useEffect(() => {
+    if (stores.length > 0) {
+      fetchProducts()
+      fetchCategories()
+    }
+  }, [stores, selectedStore, viewMode])
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('authToken')
@@ -148,7 +167,15 @@ export default function ProductsPage() {
   const fetchProducts = async () => {
     try {
       setError(null)
-      const data = await makeApiCall('/client/products')
+      setLoading(true)
+      
+      let endpoint = '/client/products'
+      
+      if (viewMode === 'single' && selectedStore?.id) {
+        endpoint += `?store_id=${selectedStore.id}`
+      }
+      
+      const data = await makeApiCall(endpoint)
       
       if (data) {
         setProducts(data.products || [])
@@ -165,7 +192,13 @@ export default function ProductsPage() {
 
   const fetchCategories = async () => {
     try {
-      const data = await makeApiCall('/client/products/categories')
+      let endpoint = '/client/categories'
+      
+      if (viewMode === 'single' && selectedStore?.id) {
+        endpoint += `?store_id=${selectedStore.id}`
+      }
+      
+      const data = await makeApiCall(endpoint)
       if (data) {
         setCategories(data.categories || [])
       }
@@ -195,7 +228,6 @@ export default function ProductsPage() {
     setTotalProducts(prev => prev - 1)
   }
 
-  // Action handlers
   const handleViewProduct = (product) => {
     setSelectedProduct(product)
     setShowViewModal(true)
@@ -228,8 +260,42 @@ export default function ProductsPage() {
     }
   }
 
-  // Filter products based on search and filters
-  const filteredProducts = products.filter(product => {
+  // Aggregate products by SKU when viewing all stores
+  const aggregateProductsBySkuIfNeeded = (products) => {
+    if (viewMode !== 'all') {
+      return products;
+    }
+
+    const productMap = new Map();
+
+    products.forEach(product => {
+      const key = product.sku || product.id;
+      
+      if (productMap.has(key)) {
+        const existing = productMap.get(key);
+        existing.stock_quantity += product.stock_quantity || 0;
+        existing.store_count = (existing.store_count || 1) + 1;
+        existing.stores = existing.stores || [];
+        existing.stores.push({
+          store_id: product.store_id,
+          stock: product.stock_quantity || 0
+        });
+      } else {
+        productMap.set(key, {
+          ...product,
+          store_count: 1,
+          stores: [{
+            store_id: product.store_id,
+            stock: product.stock_quantity || 0
+          }]
+        });
+      }
+    });
+
+    return Array.from(productMap.values());
+  };
+
+  const filteredProducts = aggregateProductsBySkuIfNeeded(products).filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          product.sku?.toLowerCase().includes(searchTerm.toLowerCase())
     
@@ -244,7 +310,7 @@ export default function ProductsPage() {
     return matchesSearch && matchesCategory && matchesStock
   })
 
-  if (loading) {
+  if (loading && stores.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
@@ -273,25 +339,20 @@ export default function ProductsPage() {
 
   return (
     <SidebarProvider>
-      <AppSidebar userType="client" user={user} company={company} />
+      <AppSidebar userType="client" user={user} />
       <SidebarInset>
-        {/* Header */}
-        <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="/client">
-                    Business
-                  </BreadcrumbLink>
+                  <BreadcrumbLink href="/client/dashboard">Business</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="hidden md:block" />
                 <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="/client/inventory">
-                    Inventory
-                  </BreadcrumbLink>
+                  <BreadcrumbLink href="/client/inventory">Inventory</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="hidden md:block" />
                 <BreadcrumbItem>
@@ -300,13 +361,17 @@ export default function ProductsPage() {
               </BreadcrumbList>
             </Breadcrumb>
           </div>
+
           <div className="ml-auto px-4 flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="sm"
-              onClick={handleRefresh}
-              disabled={refreshing}
-            >
+            <SimpleStoreSelector 
+              stores={stores}
+              selectedStore={selectedStore}
+              onStoreSelect={selectStore}
+              viewMode={viewMode}
+              onToggleViewMode={toggleViewMode}
+              loading={false}
+            />
+            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
               <RefreshCw className={`mr-1 h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
@@ -314,29 +379,28 @@ export default function ProductsPage() {
           </div>
         </header>
 
-        {/* Main Content */}
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-          {/* Page Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between mt-4">
             <div>
               <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
                 <Package className="h-6 w-6 text-blue-600" />
                 Products Management
               </h1>
               <p className="text-gray-600 mt-1">
-                Manage your inventory and product catalog • {totalProducts} total products
+                Manage your inventory • {filteredProducts.length} products
+                {viewMode === 'single' && selectedStore && ` • ${selectedStore.name}`}
+                {viewMode === 'all' && ' • All Stores (Aggregated)'}
               </p>
             </div>
           </div>
 
-          {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{totalProducts}</p>
-                    <p className="text-sm text-gray-600">Total Products</p>
+                    <p className="text-2xl font-bold">{filteredProducts.length}</p>
+                    <p className="text-sm text-gray-600">Total</p>
                   </div>
                   <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
                     <Package className="h-6 w-6 text-blue-600" />
@@ -349,8 +413,8 @@ export default function ProductsPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {products.filter(p => getStockStatus(p).status === 'in-stock').length}
+                    <p className="text-2xl font-bold">
+                      {filteredProducts.filter(p => getStockStatus(p).status === 'in-stock').length}
                     </p>
                     <p className="text-sm text-gray-600">In Stock</p>
                   </div>
@@ -365,8 +429,8 @@ export default function ProductsPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {products.filter(p => getStockStatus(p).status === 'low-stock').length}
+                    <p className="text-2xl font-bold">
+                      {filteredProducts.filter(p => getStockStatus(p).status === 'low-stock').length}
                     </p>
                     <p className="text-sm text-gray-600">Low Stock</p>
                   </div>
@@ -381,8 +445,8 @@ export default function ProductsPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {products.filter(p => getStockStatus(p).status === 'out-of-stock').length}
+                    <p className="text-2xl font-bold">
+                      {filteredProducts.filter(p => getStockStatus(p).status === 'out-of-stock').length}
                     </p>
                     <p className="text-sm text-gray-600">Out of Stock</p>
                   </div>
@@ -394,13 +458,11 @@ export default function ProductsPage() {
             </Card>
           </div>
 
-          {/* Products Table */}
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">Products List</CardTitle>
+                <CardTitle>Products List</CardTitle>
                 <div className="flex items-center gap-2">
-                  {/* Search */}
                   <div className="relative">
                     <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-500" />
                     <Input
@@ -411,7 +473,6 @@ export default function ProductsPage() {
                     />
                   </div>
 
-                  {/* Category Filter */}
                   <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="All Categories" />
@@ -426,7 +487,6 @@ export default function ProductsPage() {
                     </SelectContent>
                   </Select>
 
-                  {/* Stock Filter */}
                   <Select value={stockFilter} onValueChange={setStockFilter}>
                     <SelectTrigger className="w-40">
                       <SelectValue placeholder="Stock Status" />
@@ -442,7 +502,11 @@ export default function ProductsPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {filteredProducts.length > 0 ? (
+              {loading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                </div>
+              ) : filteredProducts.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -464,54 +528,93 @@ export default function ProductsPage() {
                           <TableCell className="font-medium">
                             <div className="flex items-center gap-3">
                               {product.image_url ? (
-                                <img
-                                  src={product.image_url}
+                                <img 
+                                  src={product.image_url} 
                                   alt={product.name}
-                                  className="w-10 h-10 rounded object-cover"
-                                  onError={(e) => {
-                                    e.target.style.display = 'none'
-                                  }}
+                                  className="h-10 w-10 rounded-lg object-cover"
                                 />
                               ) : (
-                                <div className="w-10 h-10 bg-gray-100 rounded flex items-center justify-center">
-                                  <ImageIcon className="h-4 w-4 text-gray-400" />
+                                <div className="h-10 w-10 rounded-lg bg-gray-100 flex items-center justify-center">
+                                  <ImageIcon className="h-5 w-5 text-gray-400" />
                                 </div>
                               )}
                               <div>
-                                <div className="font-medium">{product.name}</div>
-                                <div className="text-sm text-gray-500">{product.description}</div>
+                                <div className="font-semibold text-gray-900">{product.name}</div>
+                                {product.description && (
+                                  <div className="text-xs text-gray-500 truncate max-w-xs">
+                                    {product.description}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span className="text-sm">
-                              {product.categories?.name || 'Uncategorized'}
-                            </span>
+                            {product.categories ? (
+                              <Badge 
+                                variant="outline" 
+                                style={{ 
+                                  backgroundColor: `${product.categories.color}20`, 
+                                  borderColor: product.categories.color, 
+                                  color: product.categories.color 
+                                }}
+                              >
+                                {product.categories.name}
+                              </Badge>
+                            ) : (
+                              <span className="text-gray-400 text-sm">No category</span>
+                            )}
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-1">
-                              <Barcode className="h-4 w-4 text-gray-400" />
-                              <span className="font-mono text-sm">{product.sku}</span>
+                            <div className="flex items-center gap-1 text-sm">
+                              <Barcode className="h-3 w-3 text-gray-400" />
+                              <span className="font-mono">{product.sku || 'N/A'}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="font-medium">
+                          <TableCell className="font-semibold">
                             {formatCurrency(product.default_price)}
                           </TableCell>
                           <TableCell>
-                            <div>
-                              <span className="font-medium">{product.stock_quantity}</span>
-                              <span className="text-gray-400 text-sm"> / {product.min_stock_level} min</span>
-                            </div>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="cursor-help">
+                                    <span className="font-semibold">{product.stock_quantity || 0}</span>
+                                    <span className="text-gray-400 text-sm"> / {product.max_stock_level || 0}</span>
+                                    {viewMode === 'all' && product.store_count > 1 && (
+                                      <div className="text-xs text-blue-600 mt-1 flex items-center gap-1">
+                                        <Store className="h-3 w-3" />
+                                        {product.store_count} stores
+                                      </div>
+                                    )}
+                                  </div>
+                                </TooltipTrigger>
+                                {viewMode === 'all' && product.stores && product.stores.length > 1 && (
+                                  <TooltipContent>
+                                    <div className="space-y-1">
+                                      <p className="font-semibold text-xs mb-2">Stock by Store:</p>
+                                      {product.stores.map((store, idx) => (
+                                        <div key={idx} className="text-xs flex justify-between gap-4">
+                                          <span className="text-gray-400">
+                                            {stores.find(s => s.id === store.store_id)?.name || 'Unknown'}
+                                          </span>
+                                          <span className="font-semibold">{store.stock}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </TooltipContent>
+                                )}
+                              </Tooltip>
+                            </TooltipProvider>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="secondary" className={stockStatus.color}>
+                            <Badge className={stockStatus.color}>
                               {stockStatus.text}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                <Button variant="ghost" size="sm">
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -528,8 +631,8 @@ export default function ProductsPage() {
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem 
-                                  className="text-red-600"
                                   onClick={() => handleDeleteProduct(product)}
+                                  className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
                                   Delete Product
@@ -544,50 +647,41 @@ export default function ProductsPage() {
                 </Table>
               ) : (
                 <div className="text-center py-12">
-                  <Package className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                  <Package className="h-12 w-12 mx-auto text-gray-300 mb-4" />
                   <h3 className="text-lg font-semibold text-gray-900 mb-2">No products found</h3>
-                  <p className="text-gray-600 mb-6">
-                    {searchTerm || selectedCategory !== "all" || stockFilter !== "all" 
-                      ? "Try adjusting your search or filters"
-                      : "Get started by adding your first product"
-                    }
+                  <p className="text-gray-600 mb-4">
+                    {searchTerm || selectedCategory !== "all" || stockFilter !== "all"
+                      ? "Try adjusting your filters"
+                      : "Get started by adding your first product"}
                   </p>
-                  <AddProductModal 
-                    onProductAdded={handleProductAdded}
-                    trigger={
-                      <Button className="bg-blue-600 hover:bg-blue-700">
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Your First Product
-                      </Button>
-                    }
-                  />
                 </div>
               )}
             </CardContent>
           </Card>
         </div>
+
+        {selectedProduct && (
+          <>
+            <ViewProductModal
+              product={selectedProduct}
+              open={showViewModal}
+              onOpenChange={setShowViewModal}
+            />
+            <EditProductModal
+              product={selectedProduct}
+              open={showEditModal}
+              onOpenChange={setShowEditModal}
+              onProductUpdated={handleProductUpdated}
+            />
+            <DeleteProductDialog
+              product={selectedProduct}
+              open={showDeleteDialog}
+              onOpenChange={setShowDeleteDialog}
+              onProductDeleted={handleProductDeleted}
+            />
+          </>
+        )}
       </SidebarInset>
-
-      {/* Action Modals */}
-      <ViewProductModal
-        product={selectedProduct}
-        open={showViewModal}
-        onOpenChange={setShowViewModal}
-      />
-
-      <EditProductModal
-        product={selectedProduct}
-        open={showEditModal}
-        onOpenChange={setShowEditModal}
-        onProductUpdated={handleProductUpdated}
-      />
-
-      <DeleteProductDialog
-        product={selectedProduct}
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
-        onProductDeleted={handleProductDeleted}
-      />
     </SidebarProvider>
   )
 }

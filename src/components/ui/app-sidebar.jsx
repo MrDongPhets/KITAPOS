@@ -21,7 +21,8 @@ import {
   Store,
   TrendingUp,
   DollarSign,
-  PackageSearch
+  PackageSearch,
+  ArrowRightLeft 
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -130,6 +131,11 @@ const clientNavigation = [
         icon: Layers,
       }
     ]
+  },
+  {
+    name: "Inventory Transfer",
+    href: "/client/inventory/transfer",
+    icon: ArrowRightLeft, 
   },
   {
     name: "Staff",
