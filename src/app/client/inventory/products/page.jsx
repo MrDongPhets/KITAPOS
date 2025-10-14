@@ -693,67 +693,50 @@ export default function ProductsPage() {
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                
-                                <DropdownMenuItem 
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    handleViewProduct(product)
-                                  }}
-                                >
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                
-                                {/* Show Manage Recipe for all products, but especially composite */}
-                                <DropdownMenuItem 
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    handleManageRecipe(product)
-                                  }}
-                                >
-                                  <ChefHat className="mr-2 h-4 w-4" />
-                                  Manage Recipe
-                                </DropdownMenuItem>
-                                
-                                {/* Only show Manufacture for composite products */}
-                                {product.is_composite && (
-                                  <DropdownMenuItem 
-                                    onSelect={(e) => {
-                                      e.preventDefault()
-                                      handleManufacture(product)
-                                    }}
-                                  >
-                                    <Factory className="mr-2 h-4 w-4" />
-                                    Manufacture
-                                  </DropdownMenuItem>
-                                )}
-                                
-                                <DropdownMenuSeparator />
-                                
-                                <DropdownMenuItem 
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    handleEditProduct(product)
-                                  }}
-                                >
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Product
-                                </DropdownMenuItem>
-                                
-                                <DropdownMenuItem 
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    handleDeleteProduct(product)
-                                  }}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete Product
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
+<DropdownMenuContent align="end">
+  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+  <DropdownMenuSeparator />
+  
+  <DropdownMenuItem 
+    onClick={() => handleViewProduct(product)}
+  >
+    <Eye className="mr-2 h-4 w-4" />
+    View Details
+  </DropdownMenuItem>
+  
+  <DropdownMenuItem 
+    onClick={() => handleManageRecipe(product)}
+  >
+    <ChefHat className="mr-2 h-4 w-4" />
+    Manage Recipe
+  </DropdownMenuItem>
+  
+  {product.is_composite && (
+    <DropdownMenuItem 
+      onClick={() => handleManufacture(product)}
+    >
+      <Factory className="mr-2 h-4 w-4" />
+      Manufacture
+    </DropdownMenuItem>
+  )}
+  
+  <DropdownMenuSeparator />
+  
+  <DropdownMenuItem 
+    onClick={() => handleEditProduct(product)}
+  >
+    <Edit className="mr-2 h-4 w-4" />
+    Edit Product
+  </DropdownMenuItem>
+  
+  <DropdownMenuItem 
+    onClick={() => handleDeleteProduct(product)}
+    className="text-red-600"
+  >
+    <Trash2 className="mr-2 h-4 w-4" />
+    Delete Product
+  </DropdownMenuItem>
+</DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
                         </TableRow>

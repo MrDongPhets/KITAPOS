@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,8 +35,7 @@ import {
 } from "lucide-react"
 import API_CONFIG from "@/config/api"
 
-export function ManufactureProductModal({ product, trigger, onManufactured }) {
-  const [open, setOpen] = useState(false)
+export function ManufactureProductModal({ product, open, onOpenChange, onManufactured }) {
   const [loading, setLoading] = useState(false)
   const [checkingAvailability, setCheckingAvailability] = useState(false)
   const [error, setError] = useState("")
@@ -183,7 +181,7 @@ export function ManufactureProductModal({ product, trigger, onManufactured }) {
           onManufactured(product.id)
         }
 
-        setOpen(false)
+        onOpenChange(false)
       }
 
     } catch (error) {
@@ -198,15 +196,7 @@ export function ManufactureProductModal({ product, trigger, onManufactured }) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          {trigger || (
-            <Button variant="outline" size="sm">
-              <Factory className="h-4 w-4 mr-2" />
-              Manufacture
-            </Button>
-          )}
-        </DialogTrigger>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -368,7 +358,7 @@ export function ManufactureProductModal({ product, trigger, onManufactured }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setOpen(false)}
+                onClick={() => onOpenChange(false)}
                 disabled={loading}
               >
                 Cancel

@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,8 +43,7 @@ import {
 } from "lucide-react"
 import API_CONFIG from "@/config/api"
 
-export function ProductRecipeModal({ product, trigger, onRecipeSaved }) {
-  const [open, setOpen] = useState(false)
+export function ProductRecipeModal({ product, open, onOpenChange, onRecipeSaved }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [loadingIngredients, setLoadingIngredients] = useState(false)
@@ -68,7 +66,7 @@ export function ProductRecipeModal({ product, trigger, onRecipeSaved }) {
   })
 
   useEffect(() => {
-    if (open) {
+    if (open && product) {
       fetchIngredients()
       fetchProductRecipe()
     }
@@ -269,7 +267,7 @@ export function ProductRecipeModal({ product, trigger, onRecipeSaved }) {
           onRecipeSaved(product.id)
         }
 
-        setOpen(false)
+        onOpenChange(false)
       }
 
     } catch (error) {
@@ -289,15 +287,7 @@ export function ProductRecipeModal({ product, trigger, onRecipeSaved }) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          {trigger || (
-            <Button variant="outline" size="sm">
-              <ChefHat className="h-4 w-4 mr-2" />
-              Manage Recipe
-            </Button>
-          )}
-        </DialogTrigger>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -504,7 +494,7 @@ export function ProductRecipeModal({ product, trigger, onRecipeSaved }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setOpen(false)}
+                onClick={() => onOpenChange(false)}
                 disabled={loading}
               >
                 Cancel
