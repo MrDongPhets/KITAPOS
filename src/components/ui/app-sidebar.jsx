@@ -22,7 +22,8 @@ import {
   TrendingUp,
   DollarSign,
   PackageSearch,
-  ArrowRightLeft 
+  ArrowRightLeft,
+  Beaker 
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -125,6 +126,11 @@ const clientNavigation = [
         href: "/client/inventory/categories",
         icon: Tag,
       },
+      {
+      name: "Ingredients",
+      href: "/client/inventory/ingredients",
+      icon: Beaker,  
+     },
       {
         name: "Stock Movement",
         href: "/client/inventory/tracking",

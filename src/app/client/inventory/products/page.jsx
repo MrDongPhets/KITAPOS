@@ -60,7 +60,9 @@ import {
   AlertCircle,
   Image as ImageIcon,
   Barcode,
-  Store
+  Store,
+  ChefHat,
+  Factory
 } from "lucide-react"
 import { SimpleStoreSelector } from "@/components/store/SimpleStoreSelector"
 import { useStores } from "@/hooks/useStores"
@@ -70,6 +72,8 @@ import {
   EditProductModal,
   DeleteProductDialog
 } from "@/components/inventory/ProductActionsModals"
+import { ProductRecipeModal } from "@/components/inventory/ProductRecipeModal"
+import { ManufactureProductModal } from "@/components/inventory/ManufactureProductModal"
 import API_CONFIG from "@/config/api"
 
 export default function ProductsPage() {
@@ -93,6 +97,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [totalProducts, setTotalProducts] = useState(0)
+
   
   // Filters and search
   const [searchTerm, setSearchTerm] = useState("")
@@ -104,6 +109,8 @@ export default function ProductsPage() {
   const [showViewModal, setShowViewModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [showRecipeModal, setShowRecipeModal] = useState(false)
+  const [showManufactureModal, setShowManufactureModal] = useState(false)
 
   useEffect(() => {
     const userData = localStorage.getItem('userData')
@@ -243,6 +250,16 @@ export default function ProductsPage() {
     setShowDeleteDialog(true)
   }
 
+  const handleManageRecipe = (product) => {
+    setSelectedProduct(product)
+    setShowRecipeModal(true)
+  }
+
+  const handleManufacture = (product) => {
+    setSelectedProduct(product)
+    setShowManufactureModal(true)
+  }
+
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -310,6 +327,8 @@ export default function ProductsPage() {
     return matchesSearch && matchesCategory && matchesStock
   })
 
+    const nonCompositeProducts = filteredProducts.filter(p => !p.is_composite)
+
   if (loading && stores.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -336,6 +355,8 @@ export default function ProductsPage() {
       </div>
     )
   }
+
+
 
   return (
     <SidebarProvider>
@@ -414,7 +435,7 @@ export default function ProductsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-2xl font-bold">
-                      {filteredProducts.filter(p => getStockStatus(p).status === 'in-stock').length}
+                      {nonCompositeProducts.filter(p => getStockStatus(p).status === 'in-stock').length}
                     </p>
                     <p className="text-sm text-gray-600">In Stock</p>
                   </div>
@@ -539,7 +560,15 @@ export default function ProductsPage() {
                                 </div>
                               )}
                               <div>
-                                <div className="font-semibold text-gray-900">{product.name}</div>
+                                <div className="font-semibold text-gray-900 flex items-center gap-2">
+                                  {product.name}
+                                  {product.is_composite && (
+                                    <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                                      <ChefHat className="h-3 w-3 mr-1" />
+                                      Recipe
+                                    </Badge>
+                                  )}
+                                </div>
                                 {product.description && (
                                   <div className="text-xs text-gray-500 truncate max-w-xs">
                                     {product.description}
@@ -570,46 +599,92 @@ export default function ProductsPage() {
                               <span className="font-mono">{product.sku || 'N/A'}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="font-semibold">
-                            {formatCurrency(product.default_price)}
+                          <TableCell>
+                            <div className="font-semibold">{formatCurrency(product.default_price)}</div>
+                            {product.is_composite && product.recipe_cost > 0 && (
+                              <div className="text-xs text-gray-500">
+                                Cost: {formatCurrency(product.recipe_cost)}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell>
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <div className="cursor-help">
+                            {product.is_composite ? (
+                              product.stock_quantity > 0 ? (
+                                // Composite product WITH manufactured stock
+                                <div>
+                                  <div className="flex items-center gap-2">
                                     <span className="font-semibold">{product.stock_quantity || 0}</span>
-                                    <span className="text-gray-400 text-sm"> / {product.max_stock_level || 0}</span>
-                                    {viewMode === 'all' && product.store_count > 1 && (
-                                      <div className="text-xs text-blue-600 mt-1 flex items-center gap-1">
-                                        <Store className="h-3 w-3" />
-                                        {product.store_count} stores
-                                      </div>
-                                    )}
+                                    <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">
+                                      Pre-made
+                                    </Badge>
                                   </div>
-                                </TooltipTrigger>
-                                {viewMode === 'all' && product.stores && product.stores.length > 1 && (
-                                  <TooltipContent>
-                                    <div className="space-y-1">
-                                      <p className="font-semibold text-xs mb-2">Stock by Store:</p>
-                                      {product.stores.map((store, idx) => (
-                                        <div key={idx} className="text-xs flex justify-between gap-4">
-                                          <span className="text-gray-400">
-                                            {stores.find(s => s.id === store.store_id)?.name || 'Unknown'}
-                                          </span>
-                                          <span className="font-semibold">{store.stock}</span>
+                                  <div className="text-xs text-gray-400 mt-1">
+                                    Can also make to order
+                                  </div>
+                                </div>
+                              ) : (
+                                // Composite product WITHOUT manufactured stock (made to order only)
+                                <div className="text-sm">
+                                  <span className="text-gray-500 italic">Made to order</span>
+                                  <div className="text-xs text-gray-400 mt-1">
+                                    Based on ingredients
+                                  </div>
+                                </div>
+                              )
+                            ) : (
+                              // Regular product with stock tracking
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="cursor-help">
+                                      <span className="font-semibold">{product.stock_quantity || 0}</span>
+                                      <span className="text-gray-400 text-sm"> / {product.max_stock_level || 0}</span>
+                                      {viewMode === 'all' && product.store_count > 1 && (
+                                        <div className="text-xs text-blue-600 mt-1 flex items-center gap-1">
+                                          <Store className="h-3 w-3" />
+                                          {product.store_count} stores
                                         </div>
-                                      ))}
+                                      )}
                                     </div>
-                                  </TooltipContent>
-                                )}
-                              </Tooltip>
-                            </TooltipProvider>
+                                  </TooltipTrigger>
+                                  {viewMode === 'all' && product.stores && product.stores.length > 1 && (
+                                    <TooltipContent>
+                                      <div className="space-y-1">
+                                        <p className="font-semibold text-xs mb-2">Stock by Store:</p>
+                                        {product.stores.map((store, idx) => (
+                                          <div key={idx} className="text-xs flex justify-between gap-4">
+                                            <span className="text-gray-400">
+                                              {stores.find(s => s.id === store.store_id)?.name || 'Unknown'}
+                                            </span>
+                                            <span className="font-semibold">{store.stock}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </TooltipContent>
+                                  )}
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
                           </TableCell>
                           <TableCell>
-                            <Badge className={stockStatus.color}>
-                              {stockStatus.text}
-                            </Badge>
+                            {product.is_composite ? (
+                              product.stock_quantity > 0 ? (
+                                // Has manufactured stock
+                                <Badge className="bg-green-100 text-green-800 border-green-200">
+                                  {product.stock_quantity} Ready
+                                </Badge>
+                              ) : (
+                                // Made to order only
+                                <Badge className="bg-blue-100 text-blue-800 border-blue-200">
+                                  Made to Order
+                                </Badge>
+                              )
+                            ) : (
+                              // Regular product stock status
+                              <Badge className={stockStatus.color}>
+                                {stockStatus.text}
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell className="text-right">
                             <DropdownMenu>
@@ -621,17 +696,58 @@ export default function ProductsPage() {
                               <DropdownMenuContent align="end">
                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => handleViewProduct(product)}>
+                                
+                                <DropdownMenuItem 
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    handleViewProduct(product)
+                                  }}
+                                >
                                   <Eye className="mr-2 h-4 w-4" />
                                   View Details
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditProduct(product)}>
+                                
+                                {/* Show Manage Recipe for all products, but especially composite */}
+                                <DropdownMenuItem 
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    handleManageRecipe(product)
+                                  }}
+                                >
+                                  <ChefHat className="mr-2 h-4 w-4" />
+                                  Manage Recipe
+                                </DropdownMenuItem>
+                                
+                                {/* Only show Manufacture for composite products */}
+                                {product.is_composite && (
+                                  <DropdownMenuItem 
+                                    onSelect={(e) => {
+                                      e.preventDefault()
+                                      handleManufacture(product)
+                                    }}
+                                  >
+                                    <Factory className="mr-2 h-4 w-4" />
+                                    Manufacture
+                                  </DropdownMenuItem>
+                                )}
+                                
+                                <DropdownMenuSeparator />
+                                
+                                <DropdownMenuItem 
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    handleEditProduct(product)
+                                  }}
+                                >
                                   <Edit className="mr-2 h-4 w-4" />
                                   Edit Product
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
+                                
                                 <DropdownMenuItem 
-                                  onClick={() => handleDeleteProduct(product)}
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    handleDeleteProduct(product)
+                                  }}
                                   className="text-red-600"
                                 >
                                   <Trash2 className="mr-2 h-4 w-4" />
@@ -678,6 +794,18 @@ export default function ProductsPage() {
               open={showDeleteDialog}
               onOpenChange={setShowDeleteDialog}
               onProductDeleted={handleProductDeleted}
+            />
+            <ProductRecipeModal
+              product={selectedProduct}
+              open={showRecipeModal}
+              onOpenChange={setShowRecipeModal}
+              onRecipeSaved={handleRefresh}
+            />
+            <ManufactureProductModal
+              product={selectedProduct}
+              open={showManufactureModal}
+              onOpenChange={setShowManufactureModal}
+              onManufactured={handleRefresh}
             />
           </>
         )}

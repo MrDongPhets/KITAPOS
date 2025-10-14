@@ -1,4 +1,4 @@
-// src/components/inventory/AddProductModal.jsx - With centered success modal
+// src/components/inventory/AddProductModal.jsx - With composite product support
 "use client"
 
 import { useState, useEffect } from "react"
@@ -24,8 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { SuccessModal } from "@/components/ui/success-modal"  // Import the success modal
-import { Loader2, Plus, Package, AlertCircle } from "lucide-react"
+import { SuccessModal } from "@/components/ui/success-modal"
+import { Loader2, Plus, Package, AlertCircle, ChefHat, Info } from "lucide-react"
 import API_CONFIG from "@/config/api"
 
 export function AddProductModal({ onProductAdded, trigger }) {
@@ -36,6 +36,9 @@ export function AddProductModal({ onProductAdded, trigger }) {
   // Success modal state
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
+  
+  // Composite product state
+  const [isComposite, setIsComposite] = useState(false)
   
   // Form data
   const [formData, setFormData] = useState({
@@ -92,6 +95,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
       })
       setError("")
       setSuccessMessage("")
+      setIsComposite(false)
     }
   }, [open])
 
@@ -151,7 +155,6 @@ export function AddProductModal({ onProductAdded, trigger }) {
       }
     } catch (error) {
       console.error('Failed to fetch stores:', error)
-      // Fallback - if no stores endpoint, create a default store option
       const companyData = localStorage.getItem('companyData')
       if (companyData) {
         const company = JSON.parse(companyData)
@@ -163,6 +166,19 @@ export function AddProductModal({ onProductAdded, trigger }) {
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     setError("")
+  }
+
+  const handleCompositeChange = (checked) => {
+    setIsComposite(checked)
+    if (checked) {
+      // Clear stock values for composite products
+      setFormData(prev => ({
+        ...prev,
+        stock_quantity: "",
+        min_stock_level: "",
+        max_stock_level: ""
+      }))
+    }
   }
 
   const validateForm = () => {
@@ -199,20 +215,27 @@ export function AddProductModal({ onProductAdded, trigger }) {
 
       const data = await makeApiCall('/client/products', {
         method: 'POST',
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          is_composite: isComposite
+        })
       })
 
       if (data) {
-        // Set success message and show success modal
-        setSuccessMessage(`Product "${data.product.name}" has been successfully added to your inventory!`)
+        const productType = isComposite ? "composite product" : "product"
+        const additionalMsg = isComposite 
+          ? " Don't forget to add a recipe for this product!" 
+          : ""
+        
+        setSuccessMessage(
+          `Product "${data.product.name}" has been successfully added as a ${productType}!${additionalMsg}`
+        )
         setShowSuccessModal(true)
         
-        // Notify parent component to refresh products list
         if (onProductAdded) {
           onProductAdded(data.product)
         }
 
-        // Close the main modal
         setOpen(false)
       }
 
@@ -327,6 +350,39 @@ export function AddProductModal({ onProductAdded, trigger }) {
               </div>
             </div>
 
+            {/* Product Type Selection */}
+            <div className="space-y-3 p-4 bg-purple-50 border border-purple-200 rounded-lg">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="is_composite"
+                  checked={isComposite}
+                  onChange={(e) => handleCompositeChange(e.target.checked)}
+                  className="mt-1 h-4 w-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+                  disabled={loading}
+                />
+                <div className="flex-1">
+                  <label htmlFor="is_composite" className="text-sm font-medium text-gray-900 flex items-center gap-2 cursor-pointer">
+                    <ChefHat className="h-4 w-4 text-purple-600" />
+                    This is a composite product (made from ingredients)
+                  </label>
+                  <p className="text-xs text-gray-600 mt-1">
+                    Check this if the product is made from raw ingredients (e.g., coffee drinks, sandwiches, etc.)
+                  </p>
+                </div>
+              </div>
+              
+              {isComposite && (
+                <Alert className="bg-purple-100 border-purple-300">
+                  <Info className="h-4 w-4 text-purple-700" />
+                  <AlertDescription className="text-xs text-purple-900">
+                    <strong>Composite products are made-to-order.</strong> Stock will not be tracked for this product. 
+                    After creating the product, you'll need to add a recipe to define which ingredients are needed.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+
             {/* Pricing Information */}
             <div className="space-y-4">
               <h4 className="font-medium text-sm text-gray-700">Pricing</h4>
@@ -385,81 +441,83 @@ export function AddProductModal({ onProductAdded, trigger }) {
               </div>
             </div>
 
-            {/* Stock Information */}
-            <div className="space-y-4">
-              <h4 className="font-medium text-sm text-gray-700">Stock Management</h4>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="stock_quantity">Current Stock</Label>
-                  <Input
-                    id="stock_quantity"
-                    type="number"
-                    placeholder="0"
-                    value={formData.stock_quantity}
-                    onChange={(e) => handleInputChange('stock_quantity', e.target.value)}
-                  />
+            {/* Stock Information - Only show for non-composite products */}
+            {!isComposite && (
+              <div className="space-y-4">
+                <h4 className="font-medium text-sm text-gray-700">Stock Management</h4>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="stock_quantity">Current Stock</Label>
+                    <Input
+                      id="stock_quantity"
+                      type="number"
+                      placeholder="0"
+                      value={formData.stock_quantity}
+                      onChange={(e) => handleInputChange('stock_quantity', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="min_stock_level">Min Stock Level</Label>
+                    <Input
+                      id="min_stock_level"
+                      type="number"
+                      placeholder="0"
+                      value={formData.min_stock_level}
+                      onChange={(e) => handleInputChange('min_stock_level', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="max_stock_level">Max Stock Level</Label>
+                    <Input
+                      id="max_stock_level"
+                      type="number"
+                      placeholder="0"
+                      value={formData.max_stock_level}
+                      onChange={(e) => handleInputChange('max_stock_level', e.target.value)}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="min_stock_level">Min Stock Level</Label>
-                  <Input
-                    id="min_stock_level"
-                    type="number"
-                    placeholder="0"
-                    value={formData.min_stock_level}
-                    onChange={(e) => handleInputChange('min_stock_level', e.target.value)}
-                  />
-                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="unit">Unit</Label>
+                    <Select onValueChange={(value) => handleInputChange('unit', value)} defaultValue="pcs">
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pcs">Pieces</SelectItem>
+                        <SelectItem value="kg">Kilogram</SelectItem>
+                        <SelectItem value="g">Gram</SelectItem>
+                        <SelectItem value="L">Liter</SelectItem>
+                        <SelectItem value="ml">Milliliter</SelectItem>
+                        <SelectItem value="box">Box</SelectItem>
+                        <SelectItem value="pack">Pack</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="max_stock_level">Max Stock Level</Label>
-                  <Input
-                    id="max_stock_level"
-                    type="number"
-                    placeholder="0"
-                    value={formData.max_stock_level}
-                    onChange={(e) => handleInputChange('max_stock_level', e.target.value)}
-                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="weight">Weight</Label>
+                    <Input
+                      id="weight"
+                      placeholder="Product weight"
+                      value={formData.weight}
+                      onChange={(e) => handleInputChange('weight', e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="unit">Unit</Label>
-                  <Select onValueChange={(value) => handleInputChange('unit', value)} defaultValue="pcs">
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="pcs">Pieces</SelectItem>
-                      <SelectItem value="kg">Kilogram</SelectItem>
-                      <SelectItem value="g">Gram</SelectItem>
-                      <SelectItem value="L">Liter</SelectItem>
-                      <SelectItem value="ml">Milliliter</SelectItem>
-                      <SelectItem value="box">Box</SelectItem>
-                      <SelectItem value="pack">Pack</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="weight">Weight</Label>
-                  <Input
-                    id="weight"
-                    placeholder="Product weight"
-                    value={formData.weight}
-                    onChange={(e) => handleInputChange('weight', e.target.value)}
-                  />
-                </div>
-              </div>
-            </div>
+            )}
 
             {/* Additional Information */}
             <div className="space-y-4">
               <h4 className="font-medium text-sm text-gray-700">Additional Information</h4>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="barcode">Barcode</Label>
                   <Input
@@ -470,19 +528,15 @@ export function AddProductModal({ onProductAdded, trigger }) {
                   />
                 </div>
 
-                <div className="space-y-4">
-  <h4 className="font-medium text-sm text-gray-700">Product Image</h4>
-  
-  <div className="space-y-2">
-    <Label htmlFor="product-image">Product Image</Label>
-    <ImageUpload
-      value={formData.image_url}
-      onChange={(url) => handleInputChange('image_url', url)}
-      disabled={loading}
-      maxSize={5 * 1024 * 1024} // 5MB
-    />
-  </div>
-</div>
+                <div className="space-y-2">
+                  <Label htmlFor="product-image">Product Image</Label>
+                  <ImageUpload
+                    value={formData.image_url}
+                    onChange={(url) => handleInputChange('image_url', url)}
+                    disabled={loading}
+                    maxSize={5 * 1024 * 1024} // 5MB
+                  />
+                </div>
               </div>
             </div>
 
