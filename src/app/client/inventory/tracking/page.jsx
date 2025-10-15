@@ -1,3 +1,5 @@
+// src/app/client/inventory/tracking/page.jsx
+
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -43,7 +45,8 @@ import {
   AlertTriangle,
   Plus,
   Minus,
-  RotateCcw
+  RotateCcw,
+  Layers
 } from "lucide-react"
 import StockAdjustmentModal from '@/components/inventory/StockAdjustmentModal'
 
@@ -56,6 +59,7 @@ export default function InventoryTrackingPage() {
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [movementFilter, setMovementFilter] = useState('all')
   const [dateFilter, setDateFilter] = useState('today')
+  const [itemTypeFilter, setItemTypeFilter] = useState('all')
   
   // Modal states
   const [showAdjustmentModal, setShowAdjustmentModal] = useState(false)
@@ -104,22 +108,51 @@ export default function InventoryTrackingPage() {
   const fetchMovements = async () => {
     try {
       const token = localStorage.getItem('authToken')
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/client/inventory/movements`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
+      
+      // Fetch both product movements and ingredient movements
+      const [productMovements, ingredientMovements] = await Promise.all([
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/client/inventory/movements`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }).then(res => res.ok ? res.json() : { movements: [] }),
+        
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/client/ingredients/movements`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }).then(res => res.ok ? res.json() : { movements: [] })
+      ])
 
-      if (response.ok) {
-        const data = await response.json()
-        setMovements(data.movements || [])
-      }
+      // Combine and format movements
+      const allMovements = [
+        ...(productMovements.movements || []).map(m => ({
+          ...m,
+          item_type: 'product',
+          item_name: m.product_name,
+          display_type: m.reference_type === 'manufacturing' ? 'manufacturing' : m.movement_type
+        })),
+        ...(ingredientMovements.movements || []).map(m => ({
+          ...m,
+          item_type: 'ingredient',
+          item_name: m.ingredient_name,
+          display_type: m.movement_type === 'usage' ? 'usage' : m.movement_type
+        }))
+      ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+
+      setMovements(allMovements)
     } catch (error) {
       console.error('Error fetching movements:', error)
     }
   }
 
   const getStockStatus = (product) => {
+    // Composite products don't have direct stock tracking
+    if (product.is_composite) {
+      return {
+        status: 'composite',
+        color: 'bg-purple-100 text-purple-800',
+        text: 'Composite Product',
+        icon: Layers
+      }
+    }
+    
     if (product.stock_quantity <= 0) {
       return { 
         status: 'out-of-stock', 
@@ -149,7 +182,9 @@ export default function InventoryTrackingPage() {
       'in': ArrowUpCircle,
       'out': ArrowDownCircle,
       'adjustment': RotateCcw,
-      'transfer': Package
+      'transfer': Package,
+      'usage': Minus,
+      'manufacturing': Plus
     }
     return iconMap[type] || Package
   }
@@ -159,12 +194,30 @@ export default function InventoryTrackingPage() {
       'in': 'text-green-600',
       'out': 'text-red-600',
       'adjustment': 'text-blue-600',
-      'transfer': 'text-purple-600'
+      'transfer': 'text-purple-600',
+      'usage': 'text-orange-600',
+      'manufacturing': 'text-emerald-600'
     }
     return colorMap[type] || 'text-gray-600'
   }
 
+  const getMovementTypeLabel = (type) => {
+    const labelMap = {
+      'in': 'Stock In',
+      'out': 'Stock Out',
+      'adjustment': 'Adjustment',
+      'transfer': 'Transfer',
+      'usage': 'Used (Manufacturing)',
+      'manufacturing': 'Manufactured'
+    }
+    return labelMap[type] || type
+  }
+
   const handleStockAdjustment = (product) => {
+    if (product.is_composite) {
+      alert('Cannot adjust stock for composite products. Please manufacture or adjust ingredients.')
+      return
+    }
     setSelectedProduct(product)
     setShowAdjustmentModal(true)
   }
@@ -178,7 +231,8 @@ export default function InventoryTrackingPage() {
 
   // Filter movements
   const filteredMovements = movements.filter(movement => {
-    const matchesType = movementFilter === 'all' || movement.movement_type === movementFilter
+    const matchesType = movementFilter === 'all' || movement.display_type === movementFilter
+    const matchesItemType = itemTypeFilter === 'all' || movement.item_type === itemTypeFilter
     
     // Date filter logic
     let matchesDate = true
@@ -201,13 +255,21 @@ export default function InventoryTrackingPage() {
       }
     }
     
-    return matchesType && matchesDate
+    return matchesType && matchesDate && matchesItemType
   })
 
   // Calculate stats
-  const lowStockProducts = products.filter(p => getStockStatus(p).status === 'low-stock').length
-  const outOfStockProducts = products.filter(p => getStockStatus(p).status === 'out-of-stock').length
-  const totalValue = products.reduce((sum, p) => sum + (p.stock_quantity * p.default_price), 0)
+  const regularProducts = products.filter(p => !p.is_composite)
+  const compositeProducts = products.filter(p => p.is_composite)
+  const lowStockProducts = regularProducts.filter(p => {
+    const status = getStockStatus(p)
+    return status.status === 'low-stock'
+  }).length
+  const outOfStockProducts = regularProducts.filter(p => {
+    const status = getStockStatus(p)
+    return status.status === 'out-of-stock'
+  }).length
+  const totalValue = regularProducts.reduce((sum, p) => sum + (p.stock_quantity * p.default_price), 0)
 
   if (loading) {
     return (
@@ -290,16 +352,30 @@ export default function InventoryTrackingPage() {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-2xl font-bold text-gray-900">{products.length}</p>
-                    <p className="text-sm text-gray-600">Total Products</p>
+                    <p className="text-2xl font-bold text-gray-900">{regularProducts.length}</p>
+                    <p className="text-sm text-gray-600">Regular Products</p>
                   </div>
                   <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
                     <Package className="h-6 w-6 text-blue-600" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-2xl font-bold text-purple-600">{compositeProducts.length}</p>
+                    <p className="text-sm text-gray-600">Composite Products</p>
+                  </div>
+                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                    <Layers className="h-6 w-6 text-purple-600" />
                   </div>
                 </div>
               </CardContent>
@@ -361,6 +437,7 @@ export default function InventoryTrackingPage() {
                   <TableRow>
                     <TableHead>Product</TableHead>
                     <TableHead>SKU</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Current Stock</TableHead>
                     <TableHead>Min Level</TableHead>
                     <TableHead>Max Level</TableHead>
@@ -378,10 +455,27 @@ export default function InventoryTrackingPage() {
                         <TableCell className="font-medium">{product.name}</TableCell>
                         <TableCell className="text-gray-500">{product.sku || 'N/A'}</TableCell>
                         <TableCell>
-                          <span className="font-semibold">{product.stock_quantity}</span>
+                          {product.is_composite ? (
+                            <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                              <Layers className="w-3 h-3 mr-1" />
+                              Composite
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                              <Package className="w-3 h-3 mr-1" />
+                              Regular
+                            </Badge>
+                          )}
                         </TableCell>
-                        <TableCell>{product.min_stock_level || 'N/A'}</TableCell>
-                        <TableCell>{product.max_stock_level || 'N/A'}</TableCell>
+                        <TableCell>
+                          {product.is_composite ? (
+                            <span className="text-gray-400 text-sm">Based on ingredients</span>
+                          ) : (
+                            <span className="font-semibold">{product.stock_quantity}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>{product.is_composite ? '-' : (product.min_stock_level || 'N/A')}</TableCell>
+                        <TableCell>{product.is_composite ? '-' : (product.max_stock_level || 'N/A')}</TableCell>
                         <TableCell>
                           <Badge className={stockStatus.color}>
                             <StatusIcon className="w-3 h-3 mr-1" />
@@ -393,8 +487,9 @@ export default function InventoryTrackingPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleStockAdjustment(product)}
+                            disabled={product.is_composite}
                           >
-                            Adjust Stock
+                            {product.is_composite ? 'Manufacture' : 'Adjust Stock'}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -410,6 +505,17 @@ export default function InventoryTrackingPage() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Recent Stock Movements</CardTitle>
               <div className="flex items-center gap-2">
+                <Select value={itemTypeFilter} onValueChange={setItemTypeFilter}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue placeholder="Item Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Items</SelectItem>
+                    <SelectItem value="product">Products Only</SelectItem>
+                    <SelectItem value="ingredient">Ingredients Only</SelectItem>
+                  </SelectContent>
+                </Select>
+
                 <Select value={movementFilter} onValueChange={setMovementFilter}>
                   <SelectTrigger className="w-40">
                     <SelectValue placeholder="Movement Type" />
@@ -420,6 +526,8 @@ export default function InventoryTrackingPage() {
                     <SelectItem value="out">Stock Out</SelectItem>
                     <SelectItem value="adjustment">Adjustment</SelectItem>
                     <SelectItem value="transfer">Transfer</SelectItem>
+                    <SelectItem value="usage">Usage</SelectItem>
+                    <SelectItem value="manufacturing">Manufacturing</SelectItem>
                   </SelectContent>
                 </Select>
                 
@@ -440,8 +548,9 @@ export default function InventoryTrackingPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
+                    <TableHead>Item</TableHead>
                     <TableHead>Type</TableHead>
+                    <TableHead>Movement</TableHead>
                     <TableHead>Quantity</TableHead>
                     <TableHead>Before</TableHead>
                     <TableHead>After</TableHead>
@@ -451,26 +560,42 @@ export default function InventoryTrackingPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredMovements.length > 0 ? (
-                    filteredMovements.slice(0, 10).map((movement) => {
-                      const MovementIcon = getMovementIcon(movement.movement_type)
-                      const colorClass = getMovementColor(movement.movement_type)
+                    filteredMovements.slice(0, 20).map((movement) => {
+                      const MovementIcon = getMovementIcon(movement.display_type)
+                      const colorClass = getMovementColor(movement.display_type)
                       
                       return (
                         <TableRow key={movement.id}>
                           <TableCell className="font-medium">
-                            {movement.product_name || 'Unknown Product'}
+                            <div className="flex flex-col">
+                              <span>{movement.item_name || 'Unknown'}</span>
+                              <span className="text-xs text-gray-500">
+                                {movement.item_type === 'ingredient' ? 'Ingredient' : 'Product'}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {movement.item_type === 'ingredient' ? (
+                              <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                                Ingredient
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                                Product
+                              </Badge>
+                            )}
                           </TableCell>
                           <TableCell>
                             <div className={`flex items-center gap-2 ${colorClass}`}>
                               <MovementIcon className="w-4 h-4" />
-                              <span className="capitalize">{movement.movement_type}</span>
+                              <span className="capitalize">{getMovementTypeLabel(movement.display_type)}</span>
                             </div>
                           </TableCell>
                           <TableCell>
                             <span className={`font-semibold ${
-                              movement.movement_type === 'in' ? 'text-green-600' : 'text-red-600'
+                              ['in', 'manufacturing'].includes(movement.display_type) ? 'text-green-600' : 'text-red-600'
                             }`}>
-                              {movement.movement_type === 'in' ? '+' : '-'}{movement.quantity}
+                              {['in', 'manufacturing'].includes(movement.display_type) ? '+' : '-'}{movement.quantity}
                             </span>
                           </TableCell>
                           <TableCell>{movement.previous_stock}</TableCell>
@@ -478,7 +603,7 @@ export default function InventoryTrackingPage() {
                           <TableCell className="text-gray-500">
                             {new Date(movement.created_at).toLocaleDateString()}
                           </TableCell>
-                          <TableCell className="text-gray-500">
+                          <TableCell className="text-gray-500 max-w-xs truncate">
                             {movement.notes || 'No notes'}
                           </TableCell>
                         </TableRow>
@@ -486,7 +611,7 @@ export default function InventoryTrackingPage() {
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                      <TableCell colSpan={8} className="text-center py-8 text-gray-500">
                         No stock movements found
                       </TableCell>
                     </TableRow>

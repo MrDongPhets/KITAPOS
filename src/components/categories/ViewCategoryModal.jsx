@@ -127,21 +127,21 @@ export default function ViewCategoryModal({ category, open, onOpenChange }) {
               </h4>
               <div className="space-y-2 max-h-32 overflow-y-auto">
                 {category.products.map((product, index) => (
-  <div 
-    key={product.id || product.sku || index}
-    className="flex items-center justify-between p-2 bg-gray-50 rounded text-sm"
-  >
-    <div>
-      <p className="font-medium text-gray-900">{product.name}</p>
-      <p className="text-gray-500">{product.sku}</p>
-    </div>
-    <div className="text-right">
-      <p className="font-medium text-gray-900">
-        ${product.default_price?.toFixed(2) || '0.00'}
-      </p>
-    </div>
-  </div>
-))}
+                  <div 
+                    key={product.id || product.sku || index}
+                    className="flex items-center justify-between p-2 bg-gray-50 rounded text-sm"
+                  >
+                    <div>
+                      <p className="font-medium text-gray-900">{product.name}</p>
+                      <p className="text-gray-500">{product.sku}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">
+                        ${product.default_price?.toFixed(2) || '0.00'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
 
               </div>
             </div>

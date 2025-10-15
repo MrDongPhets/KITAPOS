@@ -1,4 +1,4 @@
-// src/app/client/inventory/products/page.jsx
+// src/app/client/inventory/products/page.jsx - Complete with FIFO expiry
 "use client"
 
 import { useState, useEffect } from "react"
@@ -62,7 +62,8 @@ import {
   Barcode,
   Store,
   ChefHat,
-  Factory
+  Factory,
+  Calendar
 } from "lucide-react"
 import { SimpleStoreSelector } from "@/components/store/SimpleStoreSelector"
 import { useStores } from "@/hooks/useStores"
@@ -327,7 +328,7 @@ export default function ProductsPage() {
     return matchesSearch && matchesCategory && matchesStock
   })
 
-    const nonCompositeProducts = filteredProducts.filter(p => !p.is_composite)
+  const nonCompositeProducts = filteredProducts.filter(p => !p.is_composite)
 
   if (loading && stores.length === 0) {
     return (
@@ -355,8 +356,6 @@ export default function ProductsPage() {
       </div>
     )
   }
-
-
 
   return (
     <SidebarProvider>
@@ -536,6 +535,7 @@ export default function ProductsPage() {
                       <TableHead>SKU</TableHead>
                       <TableHead>Price</TableHead>
                       <TableHead>Stock</TableHead>
+                      <TableHead>Expiry Date</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -667,6 +667,67 @@ export default function ProductsPage() {
                             )}
                           </TableCell>
                           <TableCell>
+                            {product.is_composite && product.earliest_expiry_date ? (
+                              <div className="flex flex-col gap-1">
+                                <div className="flex items-center gap-2">
+                                  <Calendar className="h-3 w-3 text-gray-400" />
+                                  <span className="text-sm font-medium">
+                                    {new Date(product.earliest_expiry_date).toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric'
+                                    })}
+                                  </span>
+                                </div>
+                                {(() => {
+                                  const today = new Date();
+                                  const expiryDate = new Date(product.earliest_expiry_date);
+                                  const daysUntilExpiry = Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24));
+                                  
+                                  if (daysUntilExpiry < 0) {
+                                    return (
+                                      <Badge className="bg-red-100 text-red-800 border-red-200 text-xs w-fit">
+                                        Expired
+                                      </Badge>
+                                    );
+                                  } else if (daysUntilExpiry <= 3) {
+                                    return (
+                                      <Badge className="bg-orange-100 text-orange-800 border-orange-200 text-xs w-fit">
+                                        {daysUntilExpiry} day{daysUntilExpiry !== 1 ? 's' : ''}
+                                      </Badge>
+                                    );
+                                  } else if (daysUntilExpiry <= 7) {
+                                    return (
+                                      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs w-fit">
+                                        {daysUntilExpiry} days
+                                      </Badge>
+                                    );
+                                  } else {
+                                    return (
+                                      <span className="text-xs text-gray-500">
+                                        {daysUntilExpiry} days left
+                                      </span>
+                                    );
+                                  }
+                                })()}
+                                {product.earliest_batch_number && (
+                                  <span className="text-xs text-gray-400">
+                                    Batch: {product.earliest_batch_number}
+                                  </span>
+                                )}
+                                {product.total_batches > 1 && (
+                                  <span className="text-xs text-purple-600 font-medium">
+                                    +{product.total_batches - 1} more batch{product.total_batches > 2 ? 'es' : ''}
+                                  </span>
+                                )}
+                              </div>
+                            ) : product.is_composite ? (
+                              <span className="text-sm text-gray-400 italic">Made to order</span>
+                            ) : (
+                              <span className="text-sm text-gray-400">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
                             {product.is_composite ? (
                               product.stock_quantity > 0 ? (
                                 // Has manufactured stock
@@ -693,50 +754,50 @@ export default function ProductsPage() {
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
-<DropdownMenuContent align="end">
-  <DropdownMenuLabel>Actions</DropdownMenuLabel>
-  <DropdownMenuSeparator />
-  
-  <DropdownMenuItem 
-    onClick={() => handleViewProduct(product)}
-  >
-    <Eye className="mr-2 h-4 w-4" />
-    View Details
-  </DropdownMenuItem>
-  
-  <DropdownMenuItem 
-    onClick={() => handleManageRecipe(product)}
-  >
-    <ChefHat className="mr-2 h-4 w-4" />
-    Manage Recipe
-  </DropdownMenuItem>
-  
-  {product.is_composite && (
-    <DropdownMenuItem 
-      onClick={() => handleManufacture(product)}
-    >
-      <Factory className="mr-2 h-4 w-4" />
-      Manufacture
-    </DropdownMenuItem>
-  )}
-  
-  <DropdownMenuSeparator />
-  
-  <DropdownMenuItem 
-    onClick={() => handleEditProduct(product)}
-  >
-    <Edit className="mr-2 h-4 w-4" />
-    Edit Product
-  </DropdownMenuItem>
-  
-  <DropdownMenuItem 
-    onClick={() => handleDeleteProduct(product)}
-    className="text-red-600"
-  >
-    <Trash2 className="mr-2 h-4 w-4" />
-    Delete Product
-  </DropdownMenuItem>
-</DropdownMenuContent>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                
+                                <DropdownMenuItem 
+                                  onClick={() => handleViewProduct(product)}
+                                >
+                                  <Eye className="mr-2 h-4 w-4" />
+                                  View Details
+                                </DropdownMenuItem>
+                                
+                                <DropdownMenuItem 
+                                  onClick={() => handleManageRecipe(product)}
+                                >
+                                  <ChefHat className="mr-2 h-4 w-4" />
+                                  Manage Recipe
+                                </DropdownMenuItem>
+                                
+                                {product.is_composite && (
+                                  <DropdownMenuItem 
+                                    onClick={() => handleManufacture(product)}
+                                  >
+                                    <Factory className="mr-2 h-4 w-4" />
+                                    Manufacture
+                                  </DropdownMenuItem>
+                                )}
+                                
+                                <DropdownMenuSeparator />
+                                
+                                <DropdownMenuItem 
+                                  onClick={() => handleEditProduct(product)}
+                                >
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  Edit Product
+                                </DropdownMenuItem>
+                                
+                                <DropdownMenuItem 
+                                  onClick={() => handleDeleteProduct(product)}
+                                  className="text-red-600"
+                                >
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete Product
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
                         </TableRow>

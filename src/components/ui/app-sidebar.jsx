@@ -135,6 +135,11 @@ const clientNavigation = [
         name: "Stock Movement",
         href: "/client/inventory/tracking",
         icon: Layers,
+      },
+      {
+        name: "Stock Ingredients Movement",
+        href: "/client/inventory/ingredients-tracking",
+        icon: Layers,
       }
     ]
   },
