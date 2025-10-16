@@ -1,5 +1,6 @@
 // src/services/authService.js - Updated to use API_CONFIG
 import API_CONFIG from '@/config/api'
+import logger from '@/utils/logger';
 
 class AuthService {
   constructor() {
@@ -15,7 +16,7 @@ class AuthService {
     this.onTokenExpired = null
     
     if (typeof window !== 'undefined') {
-      console.log('🔧 AuthService initialized with API:', this.baseURL)
+      logger.log('🔧 AuthService initialized with API:', this.baseURL)
       this.loadFromStorage()
       this.startTokenValidation()
     }
@@ -41,7 +42,7 @@ class AuthService {
       if (savedCompany) this.company = JSON.parse(savedCompany)
       if (savedSubscription) this.subscription = JSON.parse(savedSubscription)
     } catch (error) {
-      console.error('Error loading auth data from storage:', error)
+      logger.error('Error loading auth data from storage:', error)
       this.clearSession()
     }
   }
@@ -79,7 +80,7 @@ class AuthService {
         localStorage.removeItem('subscriptionData')
       }
     } catch (error) {
-      console.error('Error saving auth data to storage:', error)
+      logger.error('Error saving auth data to storage:', error)
     }
   }
 
@@ -123,19 +124,19 @@ class AuthService {
       if (response.ok && data.valid) {
         return true
       } else {
-        console.log('Token validation failed:', data.error)
+        logger.log('Token validation failed:', data.error)
         this.handleTokenExpiration()
         return false
       }
     } catch (error) {
-      console.error('Token validation error:', error)
+      logger.error('Token validation error:', error)
       return false
     }
   }
 
   // Handle token expiration
   handleTokenExpiration() {
-    console.log('🚨 Token expired, clearing session and redirecting to login')
+    logger.log('🚨 Token expired, clearing session and redirecting to login')
     
     this.clearSession()
     
@@ -178,7 +179,7 @@ class AuthService {
     }
 
     try {
-      console.log('🌐 API Request:', url)
+      logger.log('🌐 API Request:', url)
       
       const response = await fetch(url, {
         ...options,
@@ -189,7 +190,7 @@ class AuthService {
       if (response.status === 401 || response.status === 403) {
         const data = await response.json()
         if (data.code === 'TOKEN_EXPIRED' || data.code === 'INVALID_TOKEN') {
-          console.log('🚨 Token expired during API call')
+          logger.log('🚨 Token expired during API call')
           this.handleTokenExpiration()
           throw new Error('Session expired')
         }
@@ -197,7 +198,7 @@ class AuthService {
 
       return response
     } catch (error) {
-      console.error('API request error:', error)
+      logger.error('API request error:', error)
       throw error
     }
   }
@@ -205,7 +206,7 @@ class AuthService {
   // Business user login
   async loginClient(email, password) {
     try {
-      console.log('🔐 Client login attempt for:', email)
+      logger.log('🔐 Client login attempt for:', email)
       
       const response = await fetch(`${this.baseURL}${API_CONFIG.ENDPOINTS.AUTH.LOGIN}`, {
         method: 'POST',
@@ -227,7 +228,7 @@ class AuthService {
         this.saveToStorage()
         this.startTokenValidation()
         
-        console.log('✅ Client login successful')
+        logger.log('✅ Client login successful')
         
         return {
           success: true,
@@ -241,7 +242,7 @@ class AuthService {
       }
       
     } catch (error) {
-      console.error('❌ Client login error:', error)
+      logger.error('❌ Client login error:', error)
       return {
         success: false,
         error: error.message || 'Login failed'
@@ -252,7 +253,7 @@ class AuthService {
   // Super admin login
   async loginSuperAdmin(email, password) {
     try {
-      console.log('🔐 Super admin login attempt for:', email)
+      logger.log('🔐 Super admin login attempt for:', email)
       
       const response = await fetch(`${this.baseURL}${API_CONFIG.ENDPOINTS.AUTH.SUPER_ADMIN_LOGIN}`, {
         method: 'POST',
@@ -274,7 +275,7 @@ class AuthService {
         this.saveToStorage()
         this.startTokenValidation()
         
-        console.log('✅ Super admin login successful')
+        logger.log('✅ Super admin login successful')
         
         return {
           success: true,
@@ -286,7 +287,7 @@ class AuthService {
       }
       
     } catch (error) {
-      console.error('❌ Super admin login error:', error)
+      logger.error('❌ Super admin login error:', error)
       return {
         success: false,
         error: error.message || 'Login failed'
@@ -297,7 +298,7 @@ class AuthService {
   // Register company
   async registerCompany(companyData, userData, subscriptionPlan = 'trial') {
     try {
-      console.log('🏢 Company registration for:', companyData.name)
+      logger.log('🏢 Company registration for:', companyData.name)
       
       const response = await fetch(`${this.baseURL}${API_CONFIG.ENDPOINTS.AUTH.REGISTER}`, {
         method: 'POST',
@@ -314,7 +315,7 @@ class AuthService {
       const data = await response.json()
       
       if (response.ok && data.success) {
-        console.log('✅ Company registration successful')
+        logger.log('✅ Company registration successful')
         
         return {
           success: true,
@@ -326,7 +327,7 @@ class AuthService {
       }
       
     } catch (error) {
-      console.error('❌ Registration error:', error)
+      logger.error('❌ Registration error:', error)
       return {
         success: false,
         error: error.message || 'Registration failed'
@@ -344,19 +345,19 @@ class AuthService {
             method: 'POST'
           })
         } catch (error) {
-          console.log('Server logout failed, continuing with local cleanup')
+          logger.log('Server logout failed, continuing with local cleanup')
         }
       }
       
       // Clear local data
       this.clearSession()
       
-      console.log('✅ Logout successful')
+      logger.log('✅ Logout successful')
       
       return { success: true }
       
     } catch (error) {
-      console.error('❌ Logout error:', error)
+      logger.error('❌ Logout error:', error)
       // Even if logout fails, clear local session
       this.clearSession()
       return { success: false, error: error.message }

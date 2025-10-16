@@ -1,5 +1,6 @@
 // src/components/auth/AuthProvider.jsx - Updated with Staff support
 "use client"
+import logger from '@/utils/logger';
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
@@ -28,7 +29,7 @@ export function AuthProvider({ children }) {
   // Initialize auth state only once
   useEffect(() => {
     if (!initialized) {
-      console.log('🚀 Initializing auth with API:', API_CONFIG.BASE_URL)
+      logger.log('🚀 Initializing auth with API:', API_CONFIG.BASE_URL)
       initializeAuth()
     }
   }, [initialized])
@@ -66,18 +67,18 @@ export function AuthProvider({ children }) {
       if (response.ok && data.valid) {
         return true;
       } else {
-        console.log('Token validation failed:', data.error);
+        logger.log('Token validation failed:', data.error);
         handleTokenExpiration();
         return false;
       }
     } catch (error) {
-      console.error('Token validation error:', error);
+      logger.error('Token validation error:', error);
       return false;
     }
   }
 
   const handleTokenExpiration = useCallback(() => {
-    console.log('🚨 Handling token expiration...')
+    logger.log('🚨 Handling token expiration...')
     
     // Clear local state
     setUser(null)
@@ -110,32 +111,32 @@ export function AuthProvider({ children }) {
 
   const initializeAuth = useCallback(async () => {
     try {
-      console.log('📱 Loading from localStorage...')
+      logger.log('📱 Loading from localStorage...')
       
       const token = localStorage.getItem('authToken')
       const userData = localStorage.getItem('userData')
       const staffData = localStorage.getItem('staffData')
       const userTypeData = localStorage.getItem('userType')
       
-      console.log('Token exists:', !!token)
-      console.log('User type:', userTypeData)
-      console.log('Current pathname:', pathname)
+      logger.log('Token exists:', !!token)
+      logger.log('User type:', userTypeData)
+      logger.log('Current pathname:', pathname)
       
       if (token && userTypeData) {
         // Handle staff authentication
         if (userTypeData === 'staff' && staffData) {
           const parsedStaff = JSON.parse(staffData)
           
-          console.log('🔍 Validating staff token...')
+          logger.log('🔍 Validating staff token...')
           const isValid = await validateToken()
           
           if (isValid) {
             setUser(parsedStaff)
             setUserType('staff')
             setIsAuthenticated(true)
-            console.log('✅ Staff auth restored:', parsedStaff.staff_id)
+            logger.log('✅ Staff auth restored:', parsedStaff.staff_id)
           } else {
-            console.log('❌ Staff token validation failed')
+            logger.log('❌ Staff token validation failed')
             localStorage.removeItem('authToken')
             localStorage.removeItem('staffData')
             localStorage.removeItem('userType')
@@ -148,16 +149,16 @@ export function AuthProvider({ children }) {
         else if (userData) {
           const parsedUser = JSON.parse(userData)
           
-          console.log('🔍 Validating token with server...')
+          logger.log('🔍 Validating token with server...')
           const isValid = await validateToken()
           
           if (isValid) {
             setUser(parsedUser)
             setUserType(userTypeData)
             setIsAuthenticated(true)
-            console.log('✅ Auth restored:', parsedUser.email, userTypeData)
+            logger.log('✅ Auth restored:', parsedUser.email, userTypeData)
           } else {
-            console.log('❌ Token validation failed, clearing session')
+            logger.log('❌ Token validation failed, clearing session')
             localStorage.removeItem('authToken')
             localStorage.removeItem('userData')
             localStorage.removeItem('userType')
@@ -169,25 +170,25 @@ export function AuthProvider({ children }) {
           }
         }
       } else {
-        console.log('❌ No valid auth data found')
+        logger.log('❌ No valid auth data found')
         setUser(null)
         setUserType(null)
         setIsAuthenticated(false)
       }
     } catch (error) {
-      console.error('❌ Auth initialization error:', error)
+      logger.error('❌ Auth initialization error:', error)
       setUser(null)
       setUserType(null)
       setIsAuthenticated(false)
     } finally {
       setLoading(false)
       setInitialized(true)
-      console.log('✅ Auth initialization complete')
+      logger.log('✅ Auth initialization complete')
     }
   }, [pathname])
 
   const handleRouteProtection = useCallback(() => {
-    console.log('🛡️ Route protection check:', {
+    logger.log('🛡️ Route protection check:', {
       pathname,
       isAuthenticated,
       userType,
@@ -207,11 +208,11 @@ export function AuthProvider({ children }) {
     const isClientRoute = clientRoutes.some(route => pathname.startsWith(route))
     const isPOSRoute = posRoutes.some(route => pathname.startsWith(route))
 
-    console.log('Route analysis:', { isPublicRoute, isLoginRoute, isAdminRoute, isClientRoute, isPOSRoute })
+    logger.log('Route analysis:', { isPublicRoute, isLoginRoute, isAdminRoute, isClientRoute, isPOSRoute })
 
     // PREVENT ALREADY AUTHENTICATED USERS FROM ACCESSING LOGIN PAGES
     if (isAuthenticated && isLoginRoute) {
-      console.log('🔒 Already authenticated user trying to access login page')
+      logger.log('🔒 Already authenticated user trying to access login page')
       
       if (userType === 'super_admin') {
         window.location.href = '/admin/dashboard'
@@ -225,7 +226,7 @@ export function AuthProvider({ children }) {
 
     // If not authenticated and trying to access protected routes
     if (!isAuthenticated && (isAdminRoute || isClientRoute || isPOSRoute)) {
-      console.log('❌ Not authenticated, redirecting to appropriate login')
+      logger.log('❌ Not authenticated, redirecting to appropriate login')
       if (isAdminRoute) {
         window.location.href = '/system-admin'
       } else if (isPOSRoute) {
@@ -238,32 +239,32 @@ export function AuthProvider({ children }) {
 
     // If authenticated, check user type matches route type
     if (isAuthenticated && userType) {
-      console.log('✅ Authenticated user, checking route permissions')
+      logger.log('✅ Authenticated user, checking route permissions')
 
       // Staff can only access POS
       if (userType === 'staff' && !isPOSRoute && !isPublicRoute) {
-        console.log('📄 Staff accessing non-POS route, redirecting to POS')
+        logger.log('📄 Staff accessing non-POS route, redirecting to POS')
         window.location.href = '/pos'
         return
       }
 
       // Super admin trying to access client/POS routes
       if (userType === 'super_admin' && (isClientRoute || isPOSRoute)) {
-        console.log('📄 Super admin redirecting to admin dashboard')
+        logger.log('📄 Super admin redirecting to admin dashboard')
         window.location.href = '/admin/dashboard'
         return
       }
 
       // Client trying to access admin/POS routes
       if (userType === 'client' && (isAdminRoute || isPOSRoute)) {
-        console.log('📄 Client redirecting to client dashboard')
+        logger.log('📄 Client redirecting to client dashboard')
         window.location.href = '/client/dashboard'
         return
       }
 
       // Root path redirect
       if (pathname === '/') {
-        console.log('📄 Root path, redirecting based on user type')
+        logger.log('📄 Root path, redirecting based on user type')
         if (userType === 'super_admin') {
           window.location.href = '/admin/dashboard'
         } else if (userType === 'client') {
@@ -275,15 +276,15 @@ export function AuthProvider({ children }) {
       }
     }
 
-    console.log('✅ Route protection passed - no redirect needed')
+    logger.log('✅ Route protection passed - no redirect needed')
   }, [isAuthenticated, userType, pathname, user])
 
   const login = useCallback(async (credentials, loginType = 'client') => {
-    console.log('🔑 Login attempt:', credentials.email || credentials.staff_id, loginType)
+    logger.log('🔑 Login attempt:', credentials.email || credentials.staff_id, loginType)
     
     // PREVENT LOGIN IF ALREADY AUTHENTICATED
     if (isAuthenticated) {
-      console.log('🔑 User already authenticated, preventing new login')
+      logger.log('🔑 User already authenticated, preventing new login')
       return { 
         success: false, 
         error: 'You are already logged in. Please logout first to switch accounts.' 
@@ -297,7 +298,7 @@ export function AuthProvider({ children }) {
         ? `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH.SUPER_ADMIN_LOGIN}`
         : `${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.AUTH.LOGIN}`
 
-      console.log('📡 Calling:', endpoint)
+      logger.log('📡 Calling:', endpoint)
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -306,7 +307,7 @@ export function AuthProvider({ children }) {
       })
 
       const data = await response.json()
-      console.log('📦 Server response:', data)
+      logger.log('📦 Server response:', data)
 
       if (response.ok && data.token) {
         // Clear any existing session first
@@ -320,7 +321,7 @@ export function AuthProvider({ children }) {
         // Determine the correct user type
         const finalUserType = data.userType || loginType
 
-        console.log('💾 Storing auth data:', {
+        logger.log('💾 Storing auth data:', {
           userType: finalUserType,
           email: data.user.email
         })
@@ -339,7 +340,7 @@ export function AuthProvider({ children }) {
         setUserType(finalUserType)
         setIsAuthenticated(true)
 
-        console.log('✅ Login successful, redirecting...')
+        logger.log('✅ Login successful, redirecting...')
 
         // Immediate redirect based on user type
         setTimeout(() => {
@@ -352,11 +353,11 @@ export function AuthProvider({ children }) {
 
         return { success: true }
       } else {
-        console.log('❌ Login failed:', data.error)
+        logger.log('❌ Login failed:', data.error)
         return { success: false, error: data.error || 'Login failed' }
       }
     } catch (error) {
-      console.error('❌ Login error:', error)
+      logger.error('❌ Login error:', error)
       return { success: false, error: 'Connection failed. Please check if the server is running.' }
     } finally {
       setLoading(false)
@@ -364,7 +365,7 @@ export function AuthProvider({ children }) {
   }, [isAuthenticated])
 
   const logout = useCallback(async () => {
-    console.log('🚪 Logging out...')
+    logger.log('🚪 Logging out...')
     
     try {
       const token = localStorage.getItem('authToken')
@@ -384,7 +385,7 @@ export function AuthProvider({ children }) {
             }
           });
         } catch (error) {
-          console.log('Server logout failed, continuing with local cleanup');
+          logger.log('Server logout failed, continuing with local cleanup');
         }
       }
       
@@ -409,7 +410,7 @@ export function AuthProvider({ children }) {
         window.location.href = '/login'
       }
     } catch (error) {
-      console.error('Logout error:', error)
+      logger.error('Logout error:', error)
       localStorage.removeItem('authToken')
       localStorage.removeItem('userData')
       localStorage.removeItem('userType')
@@ -425,7 +426,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   const forceLogout = useCallback(async () => {
-    console.log('📄 Force logout for account switching...')
+    logger.log('📄 Force logout for account switching...')
     
     try {
       const token = localStorage.getItem('authToken')
@@ -440,7 +441,7 @@ export function AuthProvider({ children }) {
             }
           });
         } catch (error) {
-          console.log('Server logout failed, continuing with local cleanup');
+          logger.log('Server logout failed, continuing with local cleanup');
         }
       }
       
@@ -456,7 +457,7 @@ export function AuthProvider({ children }) {
       setIsAuthenticated(false)
       setInitialized(false)
     } catch (error) {
-      console.error('Force logout error:', error)
+      logger.error('Force logout error:', error)
       localStorage.removeItem('authToken')
       localStorage.removeItem('userData')
       localStorage.removeItem('userType')

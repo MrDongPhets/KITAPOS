@@ -1,5 +1,6 @@
 // src/components/ui/image-preview.jsx - Better image preview with error handling
 "use client"
+import logger from '@/utils/logger';
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -12,11 +13,11 @@ export function ImagePreview({ src, alt = "Preview", onRemove, disabled = false,
   const handleImageLoad = () => {
     setImageLoading(false)
     setImageError(false)
-    console.log('✅ Image loaded successfully:', src)
+    logger.log('✅ Image loaded successfully:', src)
   }
 
   const handleImageError = (e) => {
-    console.error('❌ Image failed to load:', src)
+    logger.error('❌ Image failed to load:', src)
     setImageLoading(false)
     setImageError(true)
   }

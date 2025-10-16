@@ -1,5 +1,6 @@
 // src/components/ui/image-upload.jsx - Reusable image upload component
 "use client"
+import logger from '@/utils/logger';
 
 import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
@@ -101,19 +102,19 @@ export function ImageUpload({
       const data = await response.json()
       setProgress(100)
 
-      console.log('✅ Upload response data:', data);
-      console.log('✅ Image URL from server:', data.url);
+      logger.log('✅ Upload response data:', data);
+      logger.log('✅ Image URL from server:', data.url);
 
       // Call onChange with the uploaded image URL
       if (onChange && data.url) {
-        console.log('✅ Setting image URL:', data.url);
+        logger.log('✅ Setting image URL:', data.url);
         onChange(data.url)
       }
 
-      console.log('✅ Image uploaded successfully:', data.url)
+      logger.log('✅ Image uploaded successfully:', data.url)
 
     } catch (error) {
-      console.error('Upload failed:', error)
+      logger.error('Upload failed:', error)
       setError(error.message)
       setProgress(0)
     } finally {
@@ -172,7 +173,7 @@ export function ImageUpload({
             alt="Product preview"
             className="w-32 h-32 object-cover rounded-lg border border-gray-200 shadow-sm"
             onError={(e) => {
-              console.error('Image failed to load:', value);
+              logger.error('Image failed to load:', value);
               // Replace with a placeholder when image fails to load
               e.target.src = '/api/placeholder/128/128';
               // If that fails too, hide the image and show upload area
@@ -182,7 +183,7 @@ export function ImageUpload({
               };
             }}
             onLoad={(e) => {
-              console.log('Image loaded successfully:', value);
+              logger.log('Image loaded successfully:', value);
               e.target.style.display = 'block';
             }}
           />

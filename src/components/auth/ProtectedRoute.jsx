@@ -1,5 +1,6 @@
 // src/components/auth/ProtectedRoute.jsx - Fixed version to prevent loops
 "use client"
+import logger from '@/utils/logger';
 
 import { useAuth } from './AuthProvider'
 import { useEffect, useState } from 'react'
@@ -10,10 +11,10 @@ export function ProtectedRoute({ children, requiredUserType }) {
 
   useEffect(() => {
     if (!loading) {
-      console.log('🛡️ Route protection check:', { isAuthenticated, userType, requiredUserType })
+      logger.log('🛡️ Route protection check:', { isAuthenticated, userType, requiredUserType })
       
       if (!isAuthenticated) {
-        console.log('❌ Not authenticated, redirecting to login...')
+        logger.log('❌ Not authenticated, redirecting to login...')
         if (requiredUserType === 'super_admin') {
           window.location.href = '/system-admin'
         } else {
@@ -23,7 +24,7 @@ export function ProtectedRoute({ children, requiredUserType }) {
       }
 
       if (requiredUserType && userType !== requiredUserType) {
-        console.log('❌ Wrong user type, redirecting...')
+        logger.log('❌ Wrong user type, redirecting...')
         if (userType === 'client') {
           window.location.href = '/client/dashboard'
         } else if (userType === 'super_admin') {
@@ -32,7 +33,7 @@ export function ProtectedRoute({ children, requiredUserType }) {
         return
       }
 
-      console.log('✅ Route protection passed')
+      logger.log('✅ Route protection passed')
       setChecking(false)
     }
   }, [loading, isAuthenticated, userType, requiredUserType])

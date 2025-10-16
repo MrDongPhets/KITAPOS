@@ -1,5 +1,6 @@
 // src/app/client/dashboard/page.jsx - Simple version without context
 "use client"
+import logger from '@/utils/logger';
 
 import { useState, useEffect } from "react"
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -116,7 +117,7 @@ export default function ClientDashboard() {
 
       return await response.json()
     } catch (error) {
-      console.error('API call failed:', error)
+      logger.error('API call failed:', error)
       throw error
     }
   }
@@ -126,7 +127,7 @@ export default function ClientDashboard() {
       setLoading(true)
       setError(null)
 
-      console.log(`📊 Fetching dashboard data for: ${
+      logger.log(`📊 Fetching dashboard data for: ${
         isAllStoresView ? 'ALL STORES' : selectedStore?.name || 'NO STORE'
       }`)
 
@@ -148,10 +149,10 @@ export default function ClientDashboard() {
         })
       }
 
-      console.log('✅ Dashboard data loaded successfully')
+      logger.log('✅ Dashboard data loaded successfully')
 
     } catch (error) {
-      console.error('Failed to fetch dashboard data:', error)
+      logger.error('Failed to fetch dashboard data:', error)
       setError(error.message)
     } finally {
       setLoading(false)

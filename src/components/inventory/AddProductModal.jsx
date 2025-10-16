@@ -1,5 +1,6 @@
 // src/components/inventory/AddProductModal.jsx - With composite product support
 "use client"
+import logger from '@/utils/logger';
 
 import { useState, useEffect } from "react"
 import {
@@ -131,7 +132,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
 
       return await response.json()
     } catch (error) {
-      console.error('API call failed:', error)
+      logger.error('API call failed:', error)
       throw error
     }
   }
@@ -143,7 +144,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
         setCategories(data.categories || [])
       }
     } catch (error) {
-      console.error('Failed to fetch categories:', error)
+      logger.error('Failed to fetch categories:', error)
     }
   }
 
@@ -154,7 +155,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
         setStores(data.stores || [])
       }
     } catch (error) {
-      console.error('Failed to fetch stores:', error)
+      logger.error('Failed to fetch stores:', error)
       const companyData = localStorage.getItem('companyData')
       if (companyData) {
         const company = JSON.parse(companyData)
@@ -211,7 +212,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
     setError("")
 
     try {
-      console.log('📦 Creating product:', formData.name)
+      logger.log('📦 Creating product:', formData.name)
 
       const data = await makeApiCall('/client/products', {
         method: 'POST',
@@ -240,7 +241,7 @@ export function AddProductModal({ onProductAdded, trigger }) {
       }
 
     } catch (error) {
-      console.error('Create product error:', error)
+      logger.error('Create product error:', error)
       const errorMessage = error.message || 'Failed to create product. Please try again.'
       setError(errorMessage)
     } finally {

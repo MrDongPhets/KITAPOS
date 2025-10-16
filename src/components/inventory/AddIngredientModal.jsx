@@ -1,5 +1,6 @@
 // src/components/inventory/AddIngredientModal.jsx
 "use client"
+import logger from '@/utils/logger';
 
 import { useState, useEffect } from "react"
 import {
@@ -121,7 +122,7 @@ export function AddIngredientModal({ onIngredientAdded, trigger }) {
 
       return await response.json()
     } catch (error) {
-      console.error('API call failed:', error)
+      logger.error('API call failed:', error)
       throw error
     }
   }
@@ -133,7 +134,7 @@ export function AddIngredientModal({ onIngredientAdded, trigger }) {
         setStores(data.stores || [])
       }
     } catch (error) {
-      console.error('Failed to fetch stores:', error)
+      logger.error('Failed to fetch stores:', error)
     }
   }
 
@@ -177,7 +178,7 @@ export function AddIngredientModal({ onIngredientAdded, trigger }) {
     setError("")
 
     try {
-      console.log('🥤 Creating ingredient:', formData.name)
+      logger.log('🥤 Creating ingredient:', formData.name)
 
       const data = await makeApiCall('/client/ingredients', {
         method: 'POST',
@@ -196,7 +197,7 @@ export function AddIngredientModal({ onIngredientAdded, trigger }) {
       }
 
     } catch (error) {
-      console.error('Create ingredient error:', error)
+      logger.error('Create ingredient error:', error)
       const errorMessage = error.message || 'Failed to create ingredient. Please try again.'
       setError(errorMessage)
     } finally {

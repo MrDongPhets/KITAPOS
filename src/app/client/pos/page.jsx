@@ -1,4 +1,5 @@
 'use client'
+import logger from '@/utils/logger';
 
 import { useState, useEffect } from 'react'
 import { ShoppingCart, Search, Package, DollarSign, TrendingUp } from 'lucide-react'
@@ -79,14 +80,14 @@ export default function POSPage() {
         headers: getAuthHeaders()
       })
       const data = await response.json()
-      console.log('📍 Stores fetched:', data.stores?.length)
+      logger.log('📍 Stores fetched:', data.stores?.length)
       setStores(data.stores || [])
       if (data.stores?.length > 0) {
         setSelectedStore(data.stores[0])
-        console.log('✅ Auto-selected store:', data.stores[0].name, data.stores[0].id)
+        logger.log('✅ Auto-selected store:', data.stores[0].name, data.stores[0].id)
       }
     } catch (error) {
-      console.error('Fetch stores error:', error)
+      logger.error('Fetch stores error:', error)
     }
   }
 
@@ -96,10 +97,10 @@ export default function POSPage() {
         headers: getAuthHeaders()
       })
       const data = await response.json()
-      console.log('🏷️ Categories fetched:', data.categories?.length)
+      logger.log('🏷️ Categories fetched:', data.categories?.length)
       setCategories(data.categories || [])
     } catch (error) {
-      console.error('Fetch categories error:', error)
+      logger.error('Fetch categories error:', error)
     }
   }
 
@@ -113,22 +114,22 @@ export default function POSPage() {
         category_id: selectedCategory
       })
       
-      console.log('📦 Fetching products for store:', selectedStore.id, 'category:', selectedCategory)
+      logger.log('📦 Fetching products for store:', selectedStore.id, 'category:', selectedCategory)
       
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pos/products/category?${params}`, {
         headers: getAuthHeaders()
       })
       
       if (!response.ok) {
-        console.error('❌ Products fetch failed:', response.status)
+        logger.error('❌ Products fetch failed:', response.status)
         throw new Error(`HTTP ${response.status}`)
       }
       
       const data = await response.json()
-      console.log('✅ Products fetched:', data.products?.length)
+      logger.log('✅ Products fetched:', data.products?.length)
       setProducts(data.products || [])
     } catch (error) {
-      console.error('Fetch products error:', error)
+      logger.error('Fetch products error:', error)
       toast({
         title: "Error",
         description: "Failed to fetch products",
@@ -143,26 +144,26 @@ export default function POSPage() {
     if (!selectedStore) return
     
     try {
-      console.log('📊 Fetching today stats for store:', selectedStore.id)
+      logger.log('📊 Fetching today stats for store:', selectedStore.id)
       
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pos/sales/today?store_id=${selectedStore.id}`, {
         headers: getAuthHeaders()
       })
       
       if (!response.ok) {
-        console.error('❌ Today stats fetch failed:', response.status)
+        logger.error('❌ Today stats fetch failed:', response.status)
         return
       }
       
       const data = await response.json()
-      console.log('✅ Today stats:', data)
+      logger.log('✅ Today stats:', data)
       setTodayStats({
         sales: data.count || 0,
         total: data.total || 0,
         items: data.sales?.reduce((sum, sale) => sum + sale.items_count, 0) || 0
       })
     } catch (error) {
-      console.error('Fetch today stats error:', error)
+      logger.error('Fetch today stats error:', error)
     }
   }
 
@@ -181,16 +182,16 @@ export default function POSPage() {
         store_id: selectedStore.id
       })
       
-      console.log('🔍 Searching:', query, 'in store:', selectedStore.id)
+      logger.log('🔍 Searching:', query, 'in store:', selectedStore.id)
       
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/pos/products/search?${params}`, {
         headers: getAuthHeaders()
       })
       const data = await response.json()
-      console.log('✅ Search results:', data.products?.length)
+      logger.log('✅ Search results:', data.products?.length)
       setProducts(data.products || [])
     } catch (error) {
-      console.error('Search error:', error)
+      logger.error('Search error:', error)
     }
   }
 
@@ -294,7 +295,7 @@ export default function POSPage() {
       setLoading(true)
       const totals = calculateTotals()
 
-      console.log('💳 Processing payment:', {
+      logger.log('💳 Processing payment:', {
         store_id: selectedStore.id,
         items: cart.length,
         total: totals.total
@@ -320,12 +321,12 @@ export default function POSPage() {
 
       if (!response.ok) {
         const errorData = await response.json()
-        console.error('❌ Payment failed:', errorData)
+        logger.error('❌ Payment failed:', errorData)
         throw new Error(errorData.error || 'Payment failed')
       }
 
       const data = await response.json()
-      console.log('✅ Payment successful:', data.receipt_number)
+      logger.log('✅ Payment successful:', data.receipt_number)
       
       setLastSale(data.sale)
       setShowReceipt(true)
@@ -343,7 +344,7 @@ export default function POSPage() {
         description: `Receipt: ${data.receipt_number}`
       })
     } catch (error) {
-      console.error('Payment error:', error)
+      logger.error('Payment error:', error)
       toast({
         title: "Payment Failed",
         description: error.message || "Failed to process payment",
@@ -393,7 +394,7 @@ export default function POSPage() {
                   const store = stores.find(s => s.id === storeId)
                   if (store) {
                     setSelectedStore(store)
-                    console.log('🔄 Switched to store:', store.name)
+                    logger.log('🔄 Switched to store:', store.name)
                   }
                 }}
               >

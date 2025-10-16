@@ -2,6 +2,7 @@
 import { useCallback } from 'react'
 import { useAuth } from '@/components/auth/AuthProvider'
 import authService from '@/services/authService'
+import logger from '@/utils/logger';
 
 export function useApiClient() {
   const { logout } = useAuth()
@@ -15,7 +16,7 @@ export function useApiClient() {
         const errorData = await response.json()
         
         if (errorData.code === 'TOKEN_EXPIRED' || errorData.code === 'INVALID_TOKEN') {
-          console.log('🚨 Token expired during API call, logging out')
+          logger.log('🚨 Token expired during API call, logging out')
           logout()
           throw new Error('Session expired. Please login again.')
         }
@@ -32,7 +33,7 @@ export function useApiClient() {
       return { success: true, data }
       
     } catch (error) {
-      console.error('API call failed:', error)
+      logger.error('API call failed:', error)
       return { success: false, error: error.message }
     }
   }, [logout])

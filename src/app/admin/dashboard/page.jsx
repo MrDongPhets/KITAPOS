@@ -1,5 +1,6 @@
 // src/app/admin/dashboard/page.jsx - Updated with API_CONFIG
 "use client"
+import logger from '@/utils/logger';
 
 import { useState, useEffect } from "react"
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -76,7 +77,7 @@ export default function SuperAdminDashboard() {
 
   const makeApiCall = async (endpoint, options = {}) => {
     try {
-      console.log('🌐 API Call:', `${API_CONFIG.BASE_URL}${endpoint}`)
+      logger.log('🌐 API Call:', `${API_CONFIG.BASE_URL}${endpoint}`)
       
       const response = await fetch(`${API_CONFIG.BASE_URL}${endpoint}`, {
         headers: getAuthHeaders(),
@@ -88,7 +89,7 @@ export default function SuperAdminDashboard() {
         const errorData = await response.json()
         
         if (errorData.code === 'TOKEN_EXPIRED' || errorData.code === 'INVALID_TOKEN') {
-          console.log('🚨 Token expired during API call, redirecting to login')
+          logger.log('🚨 Token expired during API call, redirecting to login')
           localStorage.removeItem('authToken')
           localStorage.removeItem('userData')
           localStorage.removeItem('userType')
@@ -106,7 +107,7 @@ export default function SuperAdminDashboard() {
 
       return await response.json()
     } catch (error) {
-      console.error('API call failed:', error)
+      logger.error('API call failed:', error)
       throw error
     }
   }
@@ -116,7 +117,7 @@ export default function SuperAdminDashboard() {
       setLoading(true)
       setError(null)
 
-      console.log('📊 Fetching dashboard data from:', API_CONFIG.BASE_URL)
+      logger.log('📊 Fetching dashboard data from:', API_CONFIG.BASE_URL)
 
       // Fetch companies data
       const companiesData = await makeApiCall(API_CONFIG.ENDPOINTS.ADMIN.COMPANIES)
@@ -164,10 +165,10 @@ export default function SuperAdminDashboard() {
         systemStatus: await fetchSystemStatus()
       })
 
-      console.log('✅ Dashboard data loaded successfully')
+      logger.log('✅ Dashboard data loaded successfully')
 
     } catch (error) {
-      console.error('Failed to fetch dashboard data:', error)
+      logger.error('Failed to fetch dashboard data:', error)
       setError(error.message)
     } finally {
       setLoading(false)
@@ -184,7 +185,7 @@ export default function SuperAdminDashboard() {
       
       return { totalUsers: 0 }
     } catch (error) {
-      console.error('Failed to fetch user stats:', error)
+      logger.error('Failed to fetch user stats:', error)
       return { totalUsers: 0 }
     }
   }
@@ -199,7 +200,7 @@ export default function SuperAdminDashboard() {
       
       return { totalRevenue: 0 }
     } catch (error) {
-      console.error('Failed to fetch subscription stats:', error)
+      logger.error('Failed to fetch subscription stats:', error)
       return { totalRevenue: 0 }
     }
   }
